@@ -24,6 +24,12 @@
 
 The bot supports the reviewer; a person still reviews and approves the PR.
 
+## Rating the comments
+
+React on each inline comment from the bot: 👍 when it helped, 👎 when it was
+wrong or not useful. Resolve the thread when it is done. These reactions show
+which comments help and which rules need work. See [Metrics](METRICS.md).
+
 ## Linking the Productive task
 
 The bot looks first for a task link in the PR description
@@ -70,7 +76,7 @@ project changes.
 ## Cost and privacy
 
 * About $0.30–2.50 per review with an API key; included in the plan with a
-  Claude subscription.
+  Claude subscription. Each run's summary in Actions shows its cost and time.
 * The diff and the files the bot reads are sent to Anthropic. With a company
   API key, they aren't used for training.
 * The bot can only read the repo, comment on the PR, set its status and labels.

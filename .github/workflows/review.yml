@@ -348,3 +348,98 @@ jobs:
           PR_NUMBER: ${{ github.event.pull_request.number }}
         # A cancelled run may find the label already gone; that's fine.
         run: gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "claude review" || true
+
+      # Metrics: cost, time and findings of this run. Written to the run's
+      # summary and saved as a small JSON artifact, which
+      # scripts/metrics/review-report.sh adds up across runs. Missing data is
+      # recorded as null; these steps never fail the review.
+      - name: Record review metrics
+        if: always()
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+          RESULT: ${{ steps.review.outputs.structured_output }}
+          REVIEW_OUTCOME: ${{ steps.review.outcome }}
+          JOB_STATUS: ${{ job.status }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          MODE: ${{ steps.previous.outputs.mode }}
+        run: |
+          OUT="$RUNNER_TEMP/claude-review-metrics/metrics.json"
+          mkdir -p "$(dirname "$OUT")"
+          # The action saves Claude's messages as a JSON array; its last
+          # "result" message holds the cost, time, turns and tokens.
+          FILE="${EXECUTION_FILE:-$RUNNER_TEMP/claude-execution-output.json}"
+          STATS='{}'
+          if [ -s "$FILE" ]; then
+            STATS=$(jq -c 'if type == "array" then . else [.] end
+              | { r: (map(select(.type == "result")) | last),
+                  model: (map(select(.type == "system" and .subtype == "init")) | first | .model) }' \
+              "$FILE" 2>/dev/null || echo '{}')
+          fi
+          if ! jq -e 'type == "object"' <<< "${RESULT:-null}" > /dev/null 2>&1; then RESULT=null; fi
+          # Inline comments the bot left during this run.
+          INLINE=null
+          STARTED=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" --jq .run_started_at 2>/dev/null || true)
+          if [ -n "$STARTED" ] && IDS=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$PR_NUMBER/comments" --paginate \
+              --jq ".[] | select(.user.login == \"github-actions[bot]\" and .in_reply_to_id == null
+                and .created_at >= \"$STARTED\") | .id" 2>/dev/null); then
+            INLINE=$(grep -c . <<< "$IDS" || true)
+          fi
+          jq -n \
+            --argjson stats "$STATS" --argjson result "$RESULT" \
+            --argjson inline "${INLINE:-null}" \
+            --arg repo "$GITHUB_REPOSITORY" --arg pr "$PR_NUMBER" --arg sha "$HEAD_SHA" \
+            --arg mode "${MODE:-}" --arg outcome "$REVIEW_OUTCOME" --arg job "$JOB_STATUS" \
+            --arg run_id "$GITHUB_RUN_ID" --arg attempt "$GITHUB_RUN_ATTEMPT" \
+            --arg date "$(date -u +%Y-%m-%dT%H:%M:%SZ)" '
+            ($stats.r // {}) as $r
+            | {
+                version: 1,
+                date: $date,
+                repo: $repo,
+                pr: ($pr | tonumber),
+                head_sha: $sha,
+                run_id: ($run_id | tonumber),
+                run_attempt: ($attempt | tonumber),
+                mode: (if $mode == "" then null else $mode end),
+                model: ($stats.model //($r.modelUsage // {} | keys | first)),
+                cost_usd: $r.total_cost_usd,
+                duration_ms: $r.duration_ms,
+                num_turns: $r.num_turns,
+                tokens: {
+                  input: $r.usage.input_tokens,
+                  output: $r.usage.output_tokens,
+                  cache_read: $r.usage.cache_read_input_tokens,
+                  cache_write: $r.usage.cache_creation_input_tokens
+                },
+                findings: {
+                  blockers: $result.blockers,
+                  should_fix: $result.should_fix,
+                  inline_comments: $inline
+                },
+                result: (
+                  if $job == "cancelled" then "cancelled"
+                  elif $outcome != "success" or $result == null then "failed"
+                  elif ($result.blockers // 0) > 0 then "blocking"
+                  else "clean" end)
+              }' > "$OUT" || { echo "::warning::Couldn't record the review metrics."; exit 0; }
+          jq -r '
+            def v: if . == null then "n/a" else tostring end;
+            "### Review metrics",
+            "",
+            "| Result | Model | Cost (USD) | Time | Turns | Tokens in / out | Blockers | Should fix | Inline comments |",
+            "| --- | --- | --- | --- | --- | --- | --- | --- | --- |",
+            "| \(.result) | \(.model | v) | \(if .cost_usd then (.cost_usd * 100 | round / 100 | tostring) else "n/a" end) | \(if .duration_ms then "\(.duration_ms / 60000 | floor)m \(.duration_ms / 1000 % 60 | floor)s" else "n/a" end) | \(.num_turns | v) | \(if .tokens.input then (.tokens | .input + (.cache_read // 0) + (.cache_write // 0)) else null end | v) / \(.tokens.output | v) | \(.findings.blockers | v) | \(.findings.should_fix | v) | \(.findings.inline_comments | v) |"
+          ' "$OUT" >> "$GITHUB_STEP_SUMMARY" || true
+
+      - name: Upload review metrics
+        if: always()
+        continue-on-error: true
+        uses: actions/upload-artifact@v4
+        with:
+          name: claude-review-metrics-pr${{ github.event.pull_request.number }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/claude-review-metrics/metrics.json
+          if-no-files-found: ignore
+          retention-days: 90
