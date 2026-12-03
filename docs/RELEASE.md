@@ -22,3 +22,8 @@ moved or deleted, so only repo admins can move `v1`.
 
 Composer reads `v1` as version `1.0.0`, so `composer show` lists `v1` in place
 of `v1.0.0`. `^1` still installs the latest release.
+
+Packagist picks up the new tag through its webhook. If the release doesn't show
+on the [package page](https://packagist.org/packages/fourkitchens/pr-review-kit)
+after a few minutes, click **Update** there and check the webhook
+([Organization setup](ORGANIZATION.md#auto-update)).

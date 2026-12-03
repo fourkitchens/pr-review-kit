@@ -18,6 +18,14 @@ composer require --dev fourkitchens/pr-review-kit:^1
 This adds `.github/workflows/claude-review.yml` and the rule files in
 `docs/agents/pr-review/`. Files that already exist are never overwritten.
 
+The package comes from [Packagist](https://packagist.org/packages/fourkitchens/pr-review-kit),
+so the project needs no `repositories` entry for it. Projects that installed it
+before it was on Packagist can remove theirs:
+
+```bash
+composer config --unset repositories.pr-review-kit
+```
+
 ## 2. Write the project's rules
 
 The review is only as good as these rules. Good rules are:
@@ -72,17 +80,30 @@ placeholder, add project-specific items, and delete items that don't apply.
 anything generic or wrong, keep an item only if it has happened in this project,
 and remove the `<!-- Template ... -->` comment at the top.
 
-## 3. Add the secrets
+## 3. Check the secrets
 
-From your project's root, run these. Each one asks for the value.
+The secrets are usually set once for the whole GitHub organization (see
+[Organization setup](ORGANIZATION.md)). From your project's root, list the
+organization secrets this repo can use:
+
+```bash
+gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'
+```
+
+If `ANTHROPIC_API_KEY` or `PRODUCTIVE_API_TOKEN` is missing, ask an
+organization owner to give this repo access. You don't need to set anything in
+the repo.
+
+To use other values in one repo, set them on the repo. A repo secret replaces
+the organization secret with the same name. Each command asks for the value.
 
 ```bash
 gh secret set ANTHROPIC_API_KEY      # Claude Console → Settings → API keys
 gh secret set PRODUCTIVE_API_TOKEN   # Productive → Settings → API integrations (optional)
 ```
 
-Skip any secret the GitHub organization already has. Without the Productive
-token, the bot reviews against the PR description instead of the task.
+Without the Productive token, the bot reviews against the PR description
+instead of the task.
 
 To test with a personal Claude Pro or Max plan instead of an API key, run
 `claude setup-token` and save the token with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`.

@@ -1,8 +1,28 @@
 {
     "name": "fourkitchens/pr-review-kit",
-    "description": "Claude Code review bot for pull requests on Four Kitchens Drupal projects.",
+    "description": "Claude Code review bot for pull requests on Drupal projects. Adds a GitHub Actions workflow and the project's review rules.",
     "type": "library",
     "license": "MIT",
+    "keywords": [
+        "drupal",
+        "code-review",
+        "pull-request",
+        "github-actions",
+        "claude",
+        "ai"
+    ],
+    "homepage": "https://github.com/fourkitchens/pr-review-kit",
+    "authors": [
+        {
+            "name": "Four Kitchens",
+            "homepage": "https://www.fourkitchens.com"
+        }
+    ],
+    "support": {
+        "issues": "https://github.com/fourkitchens/pr-review-kit/issues",
+        "source": "https://github.com/fourkitchens/pr-review-kit",
+        "docs": "https://github.com/fourkitchens/pr-review-kit/tree/main/docs"
+    },
     "require": {
         "drupal/core-composer-scaffold": "^10 || ^11"
     },

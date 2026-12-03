@@ -35,6 +35,7 @@ acceptance criteria and posts the findings on the PR.
 * [Setup](docs/SETUP.md)
 * [Usage](docs/USAGE.md)
 * [Release](docs/RELEASE.md)
+* [Organization setup](docs/ORGANIZATION.md): secrets and Packagist, set once
 
 ## Versions
 
