@@ -11,7 +11,7 @@ acceptance criteria and posts the findings on the PR.
 | Trigger | `claude review` label on a pull request |
 | Runs on | GitHub Actions ([claude-code-action](https://github.com/anthropics/claude-code-action)) |
 | Ticket source | Productive (optional) |
-| Review rules | `docs/agents/pr-review/` in each project |
+| Review rules | Shared: `rules/shared.md` in this repo. Project: `docs/agents/pr-review/` in each project |
 | Cost | ~$0.30–2.50 per review with an API key |
 
 ## Dependencies and Requirements
@@ -26,7 +26,9 @@ acceptance criteria and posts the findings on the PR.
 | --- | --- |
 | `.github/workflows/review.yml` | Review workflow, shared by all projects. |
 | `templates/workflow/` | Project workflow. Goes in the project's `.github/workflows/`. |
+| `rules/shared.md` | Review rules for every project. The workflow loads them before the project's rules. |
 | `templates/pr-review/` | Review instructions and checklists. Go in the project's `docs/agents/pr-review/`. |
+| `skills/project-review-rules/` | Claude Code skill that writes a project's rules. Goes in the project's `.claude/skills/`. |
 | `composer.json` | Composer package. Installing it adds the templates to the project. |
 | `docs/` | Setup, usage and release guides. |
 

@@ -28,6 +28,10 @@
                 "[project-root]/docs/agents/pr-review/drupal.md": {
                     "path": "templates/pr-review/drupal.md",
                     "overwrite": false
+                },
+                "[project-root]/.claude/skills/project-review-rules/SKILL.md": {
+                    "path": "skills/project-review-rules/SKILL.md",
+                    "overwrite": true
                 }
             }
         }

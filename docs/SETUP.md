@@ -15,12 +15,24 @@ composer config --json --merge extra.drupal-scaffold.allowed-packages '["fourkit
 composer require --dev fourkitchens/pr-review-kit:^1
 ```
 
-This adds `.github/workflows/claude-review.yml` and the rule files in
-`docs/agents/pr-review/`. Files that already exist are never overwritten.
+This adds `.github/workflows/claude-review.yml`, the rule files in
+`docs/agents/pr-review/`, and the `project-review-rules` skill in
+`.claude/skills/`. Workflow and rule files that already exist are never
+overwritten. The skill belongs to the kit, so `composer update` keeps it
+current.
 
 ## 2. Write the project's rules
 
-The review is only as good as these rules. Good rules are:
+The review uses two sets of rules:
+
+* **Shared rules**, in this repo's [`rules/shared.md`](../rules/shared.md):
+  evidence, severity, and checks for every project (secrets, debug code,
+  escaping, lock files). They reach every project on its next review. Change
+  them here, not in a project.
+* **Project rules**, in the project's `docs/agents/pr-review/`. The project
+  owns them. Where they disagree with the shared rules, they win.
+
+The review is only as good as the project rules. Good rules are:
 
 * **Short.** 6–10 items per file. Long lists get skimmed, by people and by the bot.
 * **Specific to the project.** "Write clean code" adds nothing. "Logic goes in the
@@ -33,44 +45,19 @@ The bot also reads the project's `AGENTS.md` and its workflow facts. If the
 project doesn't have them yet, run the `drupal-setup-agents` skill from
 [ai-cookbook](https://github.com/fourkitchens/ai-cookbook) first.
 
-Claude Code can write the first draft. Open it in your project's root and paste
-these prompts.
+**a. Draft them with the skill.** Open Claude Code in your project's root and
+run `/project-review-rules`. It reads the project's stack, linters, CI,
+`CLAUDE.md`, README and docs, and, if the project has enough merged PRs, the
+comments reviewers repeat. Then it fills in `docs/agents/pr-review/` and, when
+it finds repeat comments, `docs/agents/review-pitfalls.md`. Run it again later
+to update the rules when the project changes.
 
-**a. Pitfalls from past PRs (optional).** A list of what reviewers on this project
-catch again and again. Skip it on a new project with few PRs.
+Not using Composer? Copy [`skills/project-review-rules/`](../skills/project-review-rules/)
+to the project's `.claude/skills/`.
 
-```text
-Read the review comments on the last 100 merged PRs of this repo
-(`gh pr list --state merged -L 100`, then `gh api` for each PR's review
-comments and reviews). Find the issues reviewers raise more than once.
-
-Write docs/agents/review-pitfalls.md: a "# Review pitfalls" title, then the
-issues grouped into 5–8 numbered "## N. <Topic>" sections, one bullet per rule,
-each ending with the PR number that shows it, e.g. "(PR #123)".
-Skip one-off comments and generic advice. Don't invent rules that the comments
-don't show.
-```
-
-**b. The checklists.**
-
-```text
-Fill in docs/agents/pr-review/README.md, frontend.md, backend.md and drupal.md
-from their templates. Use what you learn from this repo's code (themes, custom
-modules, config layout, tooling) and from docs/agents/review-pitfalls.md if it
-exists.
-
-In README.md, replace <Drupal> with the project's stack, check that the paths
-in the area table match this repo, and replace <site> in the preview URL with
-the Pantheon site name. Leave <N> and <path>; the bot fills them in.
-
-In the other files: keep the generic items that apply, replace every <...>
-placeholder, add project-specific items, and delete items that don't apply.
-6–10 items per file, each a bold name plus one line.
-```
-
-**c. Review the drafts.** Claude drafts, a person decides. In each file, delete
+**b. Review the drafts.** Claude drafts, a person decides. In each file, delete
 anything generic or wrong, keep an item only if it has happened in this project,
-and remove the `<!-- Template ... -->` comment at the top.
+and check that the `<!-- Template ... -->` comment at the top is gone.
 
 ## 3. Add the secrets
 
@@ -111,6 +98,10 @@ Merge the PR, and the label works on any PR.
 
 ## Updates
 
-Changes to the review reach every project on its next run. The files in
-`docs/agents/pr-review/` belong to the project, and `composer update` never
-overwrites them.
+Changes to the review and the shared rules reach every project on its next run.
+The files in `docs/agents/pr-review/` belong to the project, and
+`composer update` never overwrites them.
+
+Projects set up before the shared rules existed need no change. If their
+workflow doesn't grant `actions: read`, the review runs with the project's
+rules only and the run shows a warning.

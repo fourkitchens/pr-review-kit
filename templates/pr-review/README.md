@@ -104,15 +104,9 @@ client review — or "nothing extra">
 
 Keep the summary under ~400 words; detail lives in the inline comments.
 
-## What to report
+## Shared rules
 
-Report only real problems introduced or touched by this PR: each finding points
-to a line in the diff or an unmet criterion, and says what breaks. "None" is a
-good result. Leave out:
-
-- Optional improvements, style preferences and nits a linter would catch.
-- Process reminders: secrets, the PR template, how to test, deploy etiquette.
-- Claims about how GitHub, CI or hosting behave that you haven't verified in
-  this repo.
-
-This applies to every section of the summary, including Before merge.
+The workflow loads the rules shared by every project before this file: evidence,
+severity, common checks and what to report. They live in pr-review-kit's
+`rules/shared.md`; don't copy them here. Where this file disagrees with them,
+this file wins.

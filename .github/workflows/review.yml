@@ -64,6 +64,22 @@ jobs:
         with:
           fetch-depth: 1
 
+      # Loads the shared rules (rules/shared.md in this repo), from the same
+      # commit as this workflow, so a project pinned to a release gets that
+      # release's rules. The review reads them before the project's rules.
+      - name: Load shared rules
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          mkdir -p .claude-review
+          KIT_SHA=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
+            --jq '[.referenced_workflows[] | select(.path | startswith("fourkitchens/pr-review-kit/"))][0].sha // ""' || true)
+          if [ -z "$KIT_SHA" ] || ! curl -fsSL -o .claude-review/shared-rules.md \
+              "https://raw.githubusercontent.com/fourkitchens/pr-review-kit/$KIT_SHA/rules/shared.md"; then
+            rm -f .claude-review/shared-rules.md
+            echo "::warning title=Shared rules::Couldn't load the shared rules; the review uses only the project's rules."
+          fi
+
       # Fetches the Productive task so the review can check its acceptance
       # criteria. Finds the task, first match wins:
       #   1. A task link in the PR description.
@@ -238,9 +254,11 @@ jobs:
             PRODUCTIVE TASK FILE: .claude-review/ticket.md
             REVIEW MODE: ${{ steps.previous.outputs.mode }}
 
-            Read docs/agents/pr-review/README.md and follow it to review this
-            pull request, with these rules for reporting. They replace any
-            posting steps in the README.
+            Read .claude-review/shared-rules.md if it exists: rules for every
+            project. Then read docs/agents/pr-review/README.md, the project's
+            rules, and follow it to review this pull request. Where the two
+            disagree, the project's rules win. Use these rules for reporting.
+            They replace any posting steps in the README.
 
             - Leave inline comments as the README says. First read
               .claude-review/inline-comments.md if it has content, and don't
