@@ -19,6 +19,3 @@ git push -f origin v1
 
 A tag ruleset (Settings → Rules → Rulesets) protects `v*` tags from being
 moved or deleted, so only repo admins can move `v1`.
-
-Composer reads `v1` as version `1.0.0`, so `composer show` lists `v1` in place
-of `v1.0.0`. `^1` still installs the latest release.
