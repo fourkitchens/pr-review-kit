@@ -99,18 +99,38 @@ a `claude: blocking` or `claude: clean` label, and the `claude review` label is
 removed.
 Merge the PR, and the label works on any PR.
 
-## Troubleshooting
+## 5. Check the preview site (optional)
 
-| Symptom | Likely cause |
-| --- | --- |
-| `composer require` adds no files | The package isn't allowed (step 1). Add it, then run `composer drupal:scaffold`. |
-| No run in Actions | The label isn't exactly `claude review`, or Actions is off. |
-| The review step fails | A missing or expired secret (step 3). |
-| The review says "A.C. not found" | The run's summary in Actions says why: no task link or task in the branch name (see [Usage](USAGE.md)), a task code that matches more than one task, or no Productive token. |
-| No "Claude review" status on the PR | The project's workflow doesn't grant `statuses: write`. Add it as in [the template](../templates/workflow/claude-review.yml). |
+For projects where each PR gets a Pantheon multidev. In
+`.github/workflows/claude-review.yml`, uncomment the `with:` block and fill it in:
 
-## Updates
+* `preview-url`: the PR's multidev, with `{pr}` for the PR number.
+* `base-url`: the site to compare with, usually live.
+* `preview-ready-status`: the commit status or check that turns green when the
+  multidev has the PR's latest commit.
+* `test-steps: true`: to have the bot follow the PR's testing steps in a
+  browser. The browser opens only the preview; add the sites its pages load
+  scripts or fonts from in `preview-asset-origins`.
 
-Changes to the review reach every project on its next run. The files in
-`docs/agents/pr-review/` belong to the project, and `composer update` never
-overwrites them.
+To also check pages that need a login:
+
+* `pantheon-env`: the multidev's Pantheon site and environment, like
+  `<site>.pr-{pr}`.
+* `login-uid`: the Drupal user the bot logs in as. Use a test account without
+  admin rights.
+* Two secrets from one shared team account in Pantheon. Create the SSH key
+  once, add `claude-review.pub` to that account (Personal Settings → SSH
+  Keys), then save both:
+
+  ```bash
+  ssh-keygen -t ed25519 -N '' -C claude-review -f claude-review
+  gh secret set TERMINUS_TOKEN                      # Personal Settings → Machine Tokens
+  gh secret set PANTHEON_SSH_KEY < claude-review    # the private key
+  rm claude-review claude-review.pub
+  ```
+
+If the project's workflow was copied before this step existed, also add the
+`TERMINUS_TOKEN` and `PANTHEON_SSH_KEY` lines to its `secrets:` block, as in
+[the template](../templates/workflow/claude-review.yml).
+
+Commit, then add the `claude review` label to a PR again to test it.

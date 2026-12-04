@@ -18,6 +18,9 @@
 * **Status:** "Claude review" on the reviewed commit, red when there are
   Blockers and green when there are none. A new push clears it until the next
   review.
+* **Preview site:** when the project checks its preview site ([Setup](SETUP.md) step 5),
+  the summary lists what's new on each page the bot opened, and links the
+  screenshots and full report.
 * **Label:** `claude: blocking` or `claude: clean`, from the latest review.
   While a review runs, the label is removed and the status says "Review in
   progress".
@@ -51,21 +54,30 @@ project changes.
 
 ## What the bot does
 
-1. **Reads the task.** Fetches the linked Productive task and its to-dos. Without
-   a task or a Productive token, it uses the PR description.
-2. **Reads the PR.** Description and diff, plus the project's `AGENTS.md` and
-   `docs/agents/review-pitfalls.md` if present.
-3. **Sorts the files** into frontend, backend and Drupal, and applies each
-   area's checklist.
-4. **Checks the acceptance criteria** one by one: met, partial, not met, or
-   needs a manual check on the preview site.
-5. **Flags scope drift**: changes the ticket didn't ask for.
-6. **Comments on the PR**: inline notes plus one summary, replaced on later
-   reviews. A later review covers the changes since the last one, unless the
-   branch was force-pushed.
-7. **Sets the result**: the "Claude review" status and a `claude: blocking` or
-   `claude: clean` label.
-8. **Removes the `claude review` label**, so it can be added again.
+1. Reads the Productive task, or the PR description if there is no task.
+2. Reads the diff, the project's rules and `AGENTS.md`.
+3. Checks each acceptance criterion and flags changes the ticket didn't ask for.
+4. Checks the preview site, if the project turned it on (see below).
+5. Posts inline comments and one summary, sets the status and label, and
+   removes the `claude review` label.
+
+A later review covers only what changed since the last one, unless the branch
+was force-pushed.
+
+## The preview site check
+
+* The bot waits up to 15 minutes for the multidev to have the PR's latest
+  commit, then opens the pages the PR changes and compares them with the base
+  site: errors, failed requests, accessibility issues and screenshots. It
+  reports only what the base site doesn't have.
+* With Terminus access, it logs in with `drush user:login` as `login-uid` to
+  check pages like edit forms, and ends that session at the end.
+  The token and SSH key are removed before the review runs.
+* It follows the PR's testing steps in a browser and marks each one passed,
+  failed or not run. Write the steps so someone new could follow them: the
+  page, what to do, and what you should see.
+* It only works on multidevs. Its browser opens only the preview and
+  `preview-asset-origins`.
 
 ## Cost and privacy
 
@@ -74,3 +86,22 @@ project changes.
 * The diff and the files the bot reads are sent to Anthropic. With a company
   API key, they aren't used for training.
 * The bot can only read the repo, comment on the PR, set its status and labels.
+  With `test-steps`, it can also create and change content on the multidev.
+
+## Troubleshooting
+
+| Symptom | Likely cause |
+| --- | --- |
+| `composer require` adds no files | The package isn't allowed ([Setup](SETUP.md) step 1). Add it, then run `composer drupal:scaffold`. |
+| No run in Actions | The label isn't exactly `claude review`, or Actions is off. |
+| The review step fails | A missing or expired secret ([Setup](SETUP.md) step 3). |
+| The review says "A.C. not found" | The run's summary in Actions says why: no task link or task in the branch name (see above), a task code that matches more than one task, or no Productive token. |
+| The summary says the preview wasn't checked | It says why: usually the deploy wasn't green after 15 minutes. Add the label again once it is. |
+| The summary says pages that need a login weren't checked | It says why: no `login-uid`, no `TERMINUS_TOKEN` or `PANTHEON_SSH_KEY` secret, the SSH key isn't on the Pantheon account, or Drush couldn't reach the environment. The run's "Log in to the preview" step has the details. |
+| No "Claude review" status on the PR | The project's workflow doesn't grant `statuses: write`. Add it as in [the template](../templates/workflow/claude-review.yml). |
+
+## Updates
+
+Changes to the review reach every project on its next run. The files in
+`docs/agents/pr-review/` belong to the project, and `composer update` never
+overwrites them.
