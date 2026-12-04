@@ -8,7 +8,9 @@
 # the bottom of the PR), sets the "Claude review" status on the reviewed commit,
 # and labels the PR "claude: blocking" or "claude: clean". On a later run it
 # reviews the changes since the last review. With preview-url set, it also checks
-# the PR's preview site for errors, accessibility issues and broken layouts.
+# the PR's preview site for errors, accessibility issues and broken layouts, and
+# with pantheon-env set, pages that need a login too. It also follows the
+# testing steps in the PR description on the preview, with a browser.
 # The label is removed when the run finishes so it can be re-added to review again.
 #
 # Setup steps: https://github.com/fourkitchens/pr-review-kit/blob/main/docs/SETUP.md
@@ -39,12 +41,43 @@ on:
           commit, like "ci/circleci: deploy_to_pantheon". Empty doesn't wait.
         type: string
         default: ''
+      pantheon-env:
+        description: >-
+          The preview's Pantheon site and environment, with {pr} for the PR
+          number, like site.pr-{pr}. With the TERMINUS_TOKEN and PANTHEON_SSH_KEY
+          secrets, the review logs in to the preview to check pages that need
+          a login.
+        type: string
+        default: ''
+      login-uid:
+        description: >-
+          The Drupal user ID the review logs in as, with pantheon-env. Use a
+          test account without admin rights. Empty skips the login.
+        type: string
+        default: ''
+      test-steps:
+        description: >-
+          Follow the testing steps in the PR description on the preview site,
+          with a browser, and report which pass. Needs preview-url.
+        type: boolean
+        default: false
+      preview-asset-origins:
+        description: >-
+          Other sites the preview's pages load scripts, styles or fonts from,
+          separated by ";", like https://fonts.googleapis.com. The testing-steps
+          browser opens only the preview and these.
+        type: string
+        default: ''
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: false
       ANTHROPIC_API_KEY:
         required: false
       PRODUCTIVE_API_TOKEN:
+        required: false
+      TERMINUS_TOKEN:
+        required: false
+      PANTHEON_SSH_KEY:
         required: false
 
 jobs:
@@ -314,6 +347,98 @@ jobs:
             '{previewUrl: $preview, baseUrl: (if $base == "" then null else $base end), outDir: $out}' > "$DIR/config.json"
           echo "**Preview check:** $(jq -r .previewUrl "$DIR/config.json")" >> "$GITHUB_STEP_SUMMARY"
 
+      # Logs in to the preview with a one-time login link from Drush, and keeps
+      # only the browser session for the review. Terminus and its SSH key are
+      # removed before the review runs (see drush.sh), so the review never has
+      # access to Pantheon. "End the preview login" ends the session.
+      - name: Log in to the preview
+        id: login
+        if: steps.preview.outputs.state == 'ready' && inputs.pantheon-env != ''
+        env:
+          TERMINUS_TOKEN: ${{ secrets.TERMINUS_TOKEN }}
+          PANTHEON_SSH_KEY: ${{ secrets.PANTHEON_SSH_KEY }}
+          PANTHEON_ENV: ${{ inputs.pantheon-env }}
+          LOGIN_UID: ${{ inputs.login-uid }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+        run: |
+          set -euo pipefail
+          DIR=/tmp/claude-preview-check
+          skip() {
+            echo "state=skipped" >> "$GITHUB_OUTPUT"
+            echo "reason=$1" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Preview login::$1"
+            echo "**Preview login:** skipped. $1" >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          }
+          SITE_ENV="${PANTHEON_ENV//\{pr\}/$PR_NUMBER}"
+          if [ -z "$TERMINUS_TOKEN" ] || [ -z "$PANTHEON_SSH_KEY" ]; then
+            skip "the project has no TERMINUS_TOKEN or PANTHEON_SSH_KEY secret."
+          fi
+          if [ -z "$LOGIN_UID" ]; then
+            skip "the project has no login-uid (a test account without admin rights)."
+          fi
+          if ! [[ "$SITE_ENV" =~ ^[a-z0-9-]+\.[a-z0-9-]+$ ]] || ! [[ "$LOGIN_UID" =~ ^[0-9]+$ ]]; then
+            skip "pantheon-env or login-uid isn't valid."
+          fi
+          case "${SITE_ENV#*.}" in
+            live|test|dev) skip "pantheon-env must be a multidev, not ${SITE_ENV#*.}." ;;
+          esac
+          PREVIEW=$(jq -r .previewUrl "$DIR/config.json")
+          URL=$("$DIR/drush.sh" "$SITE_ENV" user:login --uid="$LOGIN_UID" --uri="$PREVIEW" --no-browser \
+            | grep -E '^https?://' | tail -1) || true
+          if [ -z "$URL" ]; then
+            skip "Drush on $SITE_ENV didn't return a login link."
+          fi
+          echo "::add-mask::$URL"
+          SESSION=$(node "$DIR/preview-check.mjs" --login "$URL") || skip "the login link didn't log in."
+          {
+            echo "state=ready"
+            echo "site-env=$SITE_ENV"
+            echo "session=$SESSION"
+          } >> "$GITHUB_OUTPUT"
+          echo "**Preview login:** logged in to $SITE_ENV as user $LOGIN_UID." >> "$GITHUB_STEP_SUMMARY"
+
+      # A browser the review drives to follow the PR's testing steps, through
+      # Playwright's MCP server. It uses the runner's Chrome, starts with the
+      # preview login when there is one, and sends the review page text, not
+      # images. It opens only the preview and preview-asset-origins, so nothing
+      # can be sent to another site.
+      - name: Set up the browser for the testing steps
+        id: browser
+        if: steps.preview.outputs.state == 'ready' && inputs.test-steps
+        env:
+          LOGGED_IN: ${{ steps.login.outputs.state == 'ready' }}
+          ASSET_ORIGINS: ${{ inputs.preview-asset-origins }}
+        run: |
+          set -euo pipefail
+          DIR=/tmp/claude-preview-check
+          if ! npm install --prefix /tmp/claude-browser --no-audit --no-fund --no-save @playwright/mcp@0.0.84 > /dev/null; then
+            echo "::warning title=Testing steps::Couldn't install the browser; the review skips the testing steps."
+            echo "state=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          origin() { jq -rn --arg u "$1" '$u | capture("^(?<o>https?://[^/]+)").o // empty'; }
+          ORIGIN=$(origin "$(jq -r .previewUrl "$DIR/config.json")")
+          ALLOWED="$ORIGIN"
+          IFS=';' read -ra EXTRA <<< "$ASSET_ORIGINS"
+          for o in "${EXTRA[@]}"; do
+            o=$(origin "$(echo "$o" | xargs)")
+            if [ -n "$o" ]; then ALLOWED+=";$o"; fi
+          done
+          OUT="$GITHUB_WORKSPACE/.claude-review/preview/steps"
+          mkdir -p "$OUT"
+          ARGS=(--headless --browser chrome --isolated
+            --image-responses omit --output-dir "$OUT" --viewport-size 1280x800)
+          ARGS+=(--allowed-origins "$ALLOWED")
+          if [ "$LOGGED_IN" = true ]; then
+            ARGS+=(--storage-state "$DIR/login-state.json")
+          fi
+          printf '%s\n' /tmp/claude-browser/node_modules/@playwright/mcp/cli.js "${ARGS[@]}" \
+            | jq -R . | jq -s '{mcpServers: {playwright: {command: "node", args: .}}}' > "$DIR/mcp.json"
+          echo "state=ready" >> "$GITHUB_OUTPUT"
+          echo "origin=$ORIGIN" >> "$GITHUB_OUTPUT"
+          echo "**Testing steps:** browser ready on $ORIGIN." >> "$GITHUB_STEP_SUMMARY"
+
       - name: Run Claude Code review
         id: review
         uses: anthropics/claude-code-action@v1
@@ -335,6 +460,8 @@ jobs:
             PRODUCTIVE TASK FILE: .claude-review/ticket.md
             REVIEW MODE: ${{ steps.previous.outputs.mode }}
             PREVIEW CHECK: ${{ steps.preview.outputs.state || 'off' }}
+            LOGIN: ${{ steps.login.outputs.state || 'off' }}
+            TEST STEPS: ${{ steps.browser.outputs.state || 'off' }}
 
             Read docs/agents/pr-review/README.md and follow it to review this
             pull request, with these rules for reporting. They replace any
@@ -364,20 +491,53 @@ jobs:
             changes: pages named in the task or the PR description, and pages that
             use the changed templates, components, routes or config. Run
             `node /tmp/claude-preview-check/preview-check.mjs <path> <path> ...`
-            once; it always adds "/". Read .claude-review/preview/report.md, and
-            look at the screenshots of the pages the PR changes. Before **Before
-            merge**, add a **Preview site** section with one line per page and
-            what's new on it. A new HTTP 500 or error message in a page is a
-            Blocker. A new console error, failed request or accessibility issue,
-            or a layout that looks broken in a screenshot, is a Should fix. Leave
+            once; it always adds "/". Read .claude-review/preview/report.md.
+            Open only the screenshots it lists: it lists one only when the page
+            has something new that can show on it. Before **Before merge**, add
+            a **Preview site** section with one line per page and what's new on
+            it. A new HTTP 500 or error message in a page is a Blocker. A new
+            console error, failed request, accessibility issue or layout
+            problem, or a layout that looks broken in a screenshot, is a Should
+            fix. Leave
             out what the report lists as on the base too or as depending on the
             domain.
             When PREVIEW CHECK is skipped, add one line under **Before merge**:
             the preview wasn't checked, because ${{ steps.preview.outputs.reason }}
             When PREVIEW CHECK is off, don't mention the preview check.
+
+            When LOGIN is ready, the check can also open pages that need a
+            login, like the edit forms or admin pages the PR changes. Add
+            `--logged-in` and those paths at the end of the same command; they
+            count toward the 8. They aren't compared with the base, so report
+            only what this PR's changes could cause.
+            When LOGIN is skipped and the PR changes pages that need a login,
+            add one line under **Before merge**: pages that need a login
+            weren't checked, because ${{ steps.login.outputs.reason }}
+
+            When TEST STEPS is ready, follow the testing steps in the PR
+            description (a section like "Functional Testing" or "Steps to
+            test") with the browser tools, after the preview check. Work only
+            on ${{ steps.browser.outputs.origin }}: when a step names another
+            site or environment (live, test, dev, a local site), use the same
+            path on the preview instead; never open another site. The browser
+            is ${{ steps.login.outputs.state == 'ready' && format('logged in as user {0}', inputs.login-uid) || 'not logged in' }}.
+            Do each step as written, in order. Read the page with
+            browser_snapshot to check the result the step expects. You can
+            create and change content when a step asks for it, but don't delete
+            or change anything else. Skip a step you can't do in a browser
+            (commands, files to upload, emails, another user's login) and say
+            why. Before **Before merge**, add a **Testing steps** section with
+            one line per step: Passed, Failed (what happened instead) or Not
+            run (why). A failed step is a Blocker when the PR's change doesn't
+            work, and a Should fix when only a detail differs. Steps that
+            weren't run go under **Before merge** for a person to check. When
+            the PR description has no testing steps, add one line under
+            **Before merge** saying so.
           # To pin a model, add e.g. --model claude-sonnet-5-5 at the start.
           claude_args: |
-            --allowed-tools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(node /tmp/claude-preview-check/preview-check.mjs:*)"
+            ${{ steps.browser.outputs.state == 'ready' && '--mcp-config /tmp/claude-preview-check/mcp.json' || '' }}
+            --disallowed-tools "Read(//tmp/claude-preview-check/**)"
+            --allowed-tools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(node /tmp/claude-preview-check/preview-check.mjs:*),mcp__playwright__browser_navigate,mcp__playwright__browser_navigate_back,mcp__playwright__browser_snapshot,mcp__playwright__browser_click,mcp__playwright__browser_type,mcp__playwright__browser_fill_form,mcp__playwright__browser_select_option,mcp__playwright__browser_check,mcp__playwright__browser_uncheck,mcp__playwright__browser_press_key,mcp__playwright__browser_hover,mcp__playwright__browser_wait_for,mcp__playwright__browser_handle_dialog,mcp__playwright__browser_tabs,mcp__playwright__browser_console_messages,mcp__playwright__browser_network_requests"
             --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"blockers":{"type":"integer","minimum":0},"should_fix":{"type":"integer","minimum":0}},"required":["summary","blockers","should_fix"]}'
 
       - name: Upload preview screenshots
@@ -389,6 +549,21 @@ jobs:
           path: .claude-review/preview/
           if-no-files-found: ignore
           retention-days: 14
+
+      # Ends the review's login session on the preview, and only that one.
+      - name: End the preview login
+        if: always() && steps.login.outputs.state == 'ready'
+        env:
+          TERMINUS_TOKEN: ${{ secrets.TERMINUS_TOKEN }}
+          PANTHEON_SSH_KEY: ${{ secrets.PANTHEON_SSH_KEY }}
+          SITE_ENV: ${{ steps.login.outputs.site-env }}
+          SESSION: ${{ steps.login.outputs.session }}
+        run: |
+          rm -f /tmp/claude-preview-check/login-state.json
+          if [[ "$SESSION" =~ ^[A-Za-z0-9_-]+$ ]]; then
+            /tmp/claude-preview-check/drush.sh "$SITE_ENV" sql:query "DELETE FROM sessions WHERE sid = '$SESSION'" > /dev/null \
+              || echo "::warning::Couldn't end the login session on $SITE_ENV. It stays until it expires or the environment is deleted."
+          fi
 
       # Posts the summary comment and deletes the previous one, so the latest
       # review sits at the bottom of the PR. Then sets the status and label from

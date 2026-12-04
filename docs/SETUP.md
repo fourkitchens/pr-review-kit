@@ -101,33 +101,36 @@ Merge the PR, and the label works on any PR.
 
 ## 5. Check the preview site (optional)
 
-If each PR gets a preview site, like a Pantheon multidev, the bot can open the
-pages the PR changes and look for errors, accessibility issues and broken
-layouts. In `.github/workflows/claude-review.yml`, uncomment the `with:` block
-and fill it in:
+For projects where each PR gets a Pantheon multidev. In
+`.github/workflows/claude-review.yml`, uncomment the `with:` block and fill it in:
 
-* `preview-url`: the PR's preview site, with `{pr}` for the PR number.
-* `base-url`: the site to compare with, usually the one the preview's content
-  comes from (live). The bot reports only what the base site doesn't have.
+* `preview-url`: the PR's multidev, with `{pr}` for the PR number.
+* `base-url`: the site to compare with, usually live.
 * `preview-ready-status`: the commit status or check that turns green when the
-  preview has the PR's latest commit. The bot waits for it up to 15 minutes.
+  multidev has the PR's latest commit.
+* `test-steps: true`: to have the bot follow the PR's testing steps in a
+  browser. The browser opens only the preview; add the sites its pages load
+  scripts or fonts from in `preview-asset-origins`.
 
-Each review then takes 2–3 minutes more. Screenshots and the full report are
-attached to the run.
+To also check pages that need a login:
 
-## Troubleshooting
+* `pantheon-env`: the multidev's Pantheon site and environment, like
+  `<site>.pr-{pr}`.
+* `login-uid`: the Drupal user the bot logs in as. Use a test account without
+  admin rights.
+* Two secrets from one shared team account in Pantheon. Create the SSH key
+  once, add `claude-review.pub` to that account (Personal Settings → SSH
+  Keys), then save both:
 
-| Symptom | Likely cause |
-| --- | --- |
-| `composer require` adds no files | The package isn't allowed (step 1). Add it, then run `composer drupal:scaffold`. |
-| No run in Actions | The label isn't exactly `claude review`, or Actions is off. |
-| The review step fails | A missing or expired secret (step 3). |
-| The review says "A.C. not found" | The run's summary in Actions says why: no task link or task in the branch name (see [Usage](USAGE.md)), a task code that matches more than one task, or no Productive token. |
-| The summary says the preview wasn't checked | It says why: usually the deploy wasn't green after 15 minutes. Add the label again once it is. |
-| No "Claude review" status on the PR | The project's workflow doesn't grant `statuses: write`. Add it as in [the template](../templates/workflow/claude-review.yml). |
+  ```bash
+  ssh-keygen -t ed25519 -N '' -C claude-review -f claude-review
+  gh secret set TERMINUS_TOKEN                      # Personal Settings → Machine Tokens
+  gh secret set PANTHEON_SSH_KEY < claude-review    # the private key
+  rm claude-review claude-review.pub
+  ```
 
-## Updates
+If the project's workflow was copied before this step existed, also add the
+`TERMINUS_TOKEN` and `PANTHEON_SSH_KEY` lines to its `secrets:` block, as in
+[the template](../templates/workflow/claude-review.yml).
 
-Changes to the review reach every project on its next run. The files in
-`docs/agents/pr-review/` belong to the project, and `composer update` never
-overwrites them.
+Commit, then add the `claude review` label to a PR again to test it.

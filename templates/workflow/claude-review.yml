@@ -26,8 +26,14 @@ jobs:
     #   preview-url: https://pr-{pr}-<site>.pantheonsite.io
     #   base-url: https://live-<site>.pantheonsite.io
     #   preview-ready-status: "ci/circleci: deploy_to_pantheon"
+    #   pantheon-env: <site>.pr-{pr}
+    #   login-uid: <uid>    # a test account without admin rights
+    #   test-steps: true    # follow the PR's testing steps in a browser
+    #   preview-asset-origins: https://fonts.googleapis.com
     # Only the secrets the review needs, whether set on the repo or the organization.
     secrets:
       ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
       PRODUCTIVE_API_TOKEN: ${{ secrets.PRODUCTIVE_API_TOKEN }}
+      TERMINUS_TOKEN: ${{ secrets.TERMINUS_TOKEN }}
+      PANTHEON_SSH_KEY: ${{ secrets.PANTHEON_SSH_KEY }}
