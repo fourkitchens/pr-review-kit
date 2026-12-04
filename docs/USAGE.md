@@ -47,13 +47,18 @@ which task the bot used.
 When a review catches the same problem twice, add one line to
 `docs/agents/review-pitfalls.md` with the PR number (create the file if needed).
 The rules in `docs/agents/pr-review/` belong to the project; change them as the
-project changes.
+project changes. The `pr-review-rules` skill from ai-cookbook can update them
+from the project's current code, tooling and PR comments.
+
+A rule that every project needs goes in this repo's
+[`rules/shared.md`](../rules/shared.md) instead.
 
 ## What the bot does
 
 1. **Reads the task.** Fetches the linked Productive task and its to-dos. Without
    a task or a Productive token, it uses the PR description.
-2. **Reads the PR.** Description and diff, plus the project's `AGENTS.md` and
+2. **Reads the rules and the PR.** The shared rules first, then the project's
+   rules. Then the description and diff, plus the project's `AGENTS.md` and
    `docs/agents/review-pitfalls.md` if present.
 3. **Sorts the files** into frontend, backend and Drupal, and applies each
    area's checklist.

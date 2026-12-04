@@ -21,6 +21,5 @@ builds, design rules), link it here; otherwise delete this sentence.>
   links; links wrapping text and image carry an `aria-label`; forms are
   keyboard-operable and announce errors.
 - **Translatable strings.** New UI strings in Twig use `|t` / `{% trans %}`.
-- **JS hygiene.** Behaviors use `once()`, no stray `console.log`, no globals
-  leaking between components.
+- **JS hygiene.** Behaviors use `once()`, no globals leaking between components.
 - **<Project-specific rule>.** <One line: what to check and why.>

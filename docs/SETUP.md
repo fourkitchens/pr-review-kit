@@ -20,57 +20,23 @@ This adds `.github/workflows/claude-review.yml` and the rule files in
 
 ## 2. Write the project's rules
 
-The review is only as good as these rules. Good rules are:
+The bot reads two sets of rules: [`rules/shared.md`](../rules/shared.md) in
+this repo, for every project, and the project's own in `docs/agents/pr-review/`.
+The project's rules win when they disagree.
 
-* **Short.** 6–10 items per file. Long lists get skimmed, by people and by the bot.
-* **Specific to the project.** "Write clean code" adds nothing. "Logic goes in the
-  `<project>_*` module that owns the topic" does.
-* **Yes or no.** Each item is a question you can answer by looking at the diff.
-* **A bold name and one line.** `- **Cache metadata.** Entities loaded in preprocess add their cache tags.`
-* **Linked, not copied.** If the project already has a longer doc, link to it.
+If the project has no `AGENTS.md` yet, run the `drupal-setup-agents` skill from
+[ai-cookbook](https://github.com/fourkitchens/ai-cookbook) first. Then install
+the `pr-review-rules` skill with [Crew](https://crew.logic.inc/) and ask your
+agent to write the PR review rules:
 
-The bot also reads the project's `AGENTS.md` and its workflow facts. If the
-project doesn't have them yet, run the `drupal-setup-agents` skill from
-[ai-cookbook](https://github.com/fourkitchens/ai-cookbook) first.
-
-Claude Code can write the first draft. Open it in your project's root and paste
-these prompts.
-
-**a. Pitfalls from past PRs (optional).** A list of what reviewers on this project
-catch again and again. Skip it on a new project with few PRs.
-
-```text
-Read the review comments on the last 100 merged PRs of this repo
-(`gh pr list --state merged -L 100`, then `gh api` for each PR's review
-comments and reviews). Find the issues reviewers raise more than once.
-
-Write docs/agents/review-pitfalls.md: a "# Review pitfalls" title, then the
-issues grouped into 5–8 numbered "## N. <Topic>" sections, one bullet per rule,
-each ending with the PR number that shows it, e.g. "(PR #123)".
-Skip one-off comments and generic advice. Don't invent rules that the comments
-don't show.
+```bash
+crew tap add git@github.com:fourkitchens/ai-cookbook.git fourkitchens
+crew install pr-review-rules
 ```
 
-**b. The checklists.**
-
-```text
-Fill in docs/agents/pr-review/README.md, frontend.md, backend.md and drupal.md
-from their templates. Use what you learn from this repo's code (themes, custom
-modules, config layout, tooling) and from docs/agents/review-pitfalls.md if it
-exists.
-
-In README.md, replace <Drupal> with the project's stack, check that the paths
-in the area table match this repo, and replace <site> in the preview URL with
-the Pantheon site name. Leave <N> and <path>; the bot fills them in.
-
-In the other files: keep the generic items that apply, replace every <...>
-placeholder, add project-specific items, and delete items that don't apply.
-6–10 items per file, each a bold name plus one line.
-```
-
-**c. Review the drafts.** Claude drafts, a person decides. In each file, delete
-anything generic or wrong, keep an item only if it has happened in this project,
-and remove the `<!-- Template ... -->` comment at the top.
+It fills in `docs/agents/pr-review/` from the project's code, tooling and past
+review comments. Read the drafts before you commit them and remove anything
+generic or wrong.
 
 ## 3. Add the secrets
 
@@ -111,6 +77,6 @@ Merge the PR, and the label works on any PR.
 
 ## Updates
 
-Changes to the review reach every project on its next run. The files in
-`docs/agents/pr-review/` belong to the project, and `composer update` never
-overwrites them.
+Changes to the review and the shared rules reach every project on its next run.
+The files in `docs/agents/pr-review/` belong to the project, and
+`composer update` never overwrites them.

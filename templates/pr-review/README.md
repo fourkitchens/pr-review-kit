@@ -103,16 +103,3 @@ client review — or "nothing extra">
 ```
 
 Keep the summary under ~400 words; detail lives in the inline comments.
-
-## What to report
-
-Report only real problems introduced or touched by this PR: each finding points
-to a line in the diff or an unmet criterion, and says what breaks. "None" is a
-good result. Leave out:
-
-- Optional improvements, style preferences and nits a linter would catch.
-- Process reminders: secrets, the PR template, how to test, deploy etiquette.
-- Claims about how GitHub, CI or hosting behave that you haven't verified in
-  this repo.
-
-This applies to every section of the summary, including Before merge.
