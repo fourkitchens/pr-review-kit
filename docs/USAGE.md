@@ -55,12 +55,16 @@ which task the bot used.
 When a review catches the same problem twice, add one line to
 `docs/agents/review-pitfalls.md` with the PR number (create the file if needed).
 The rules in `docs/agents/pr-review/` belong to the project; change them as the
-project changes.
+project changes. The `pr-review-rules` skill from ai-cookbook can update them
+from the project's current code, tooling and PR comments.
+
+A rule that every project needs goes in this repo's
+[`rules/shared.md`](../rules/shared.md) instead.
 
 ## What the bot does
 
 1. Reads the Productive task, or the PR description if there is no task.
-2. Reads the diff, the project's rules and `AGENTS.md`.
+2. Reads the diff, the shared rules, the project's rules and `AGENTS.md`.
 3. Checks each acceptance criterion and flags changes the ticket didn't ask for.
 4. Checks the preview site, if the project turned it on (see below).
 5. Posts inline comments and one summary, sets the status and label, and
@@ -107,6 +111,6 @@ was force-pushed.
 
 ## Updates
 
-Changes to the review reach every project on its next run. The files in
+Changes to the review and the shared rules reach every project on its next run. The files in
 `docs/agents/pr-review/` belong to the project, and `composer update` never
 overwrites them.

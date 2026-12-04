@@ -19,14 +19,12 @@ otherwise delete this sentence.>
   specific form hook.
 - **Cache metadata.** Entities loaded in preprocess or render code add their
   cache tags/contexts to the render array.
-- **Security.** Output escaped (no raw `#markup` with user input, `|raw` only on
-  trusted strings); queries use placeholders or the entity query API; routes
-  and forms check access; no secrets committed.
+- **Escaping in Drupal.** No `#markup` with user input; `|raw` only on trusted
+  strings.
 - **Standards.** New code passes <phpcs / phpstan level N>. Flag only new
   violations.
 - **Translatable strings.** User-facing strings use `t()` / `$this->t()` with
   placeholders, never concatenation.
-- **Cleanup.** No debug logging, `dpm()`, `var_dump()`, or commented-out code.
 - **Composer.** Contrib/core bugs are fixed with a patch pointing at the
   upstream issue; `composer.lock` is updated alongside.
 - **<Project-specific rule>.** <One line: what to check and why.>
