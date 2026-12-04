@@ -11,6 +11,7 @@ You need admin access to the project's GitHub repo and the
 From your project's root, run:
 
 ```bash
+composer config repositories.pr-review-kit vcs https://github.com/fourkitchens/pr-review-kit
 composer config --json --merge extra.drupal-scaffold.allowed-packages '["fourkitchens/pr-review-kit"]'
 composer require --dev fourkitchens/pr-review-kit:^1
 ```
@@ -72,20 +73,22 @@ placeholder, add project-specific items, and delete items that don't apply.
 anything generic or wrong, keep an item only if it has happened in this project,
 and remove the `<!-- Template ... -->` comment at the top.
 
-## 3. Add the secrets
+## 3. Check the secrets
 
-From your project's root, run these. Each one asks for the value.
+`ANTHROPIC_API_KEY` and `PRODUCTIVE_API_TOKEN` are set once on the GitHub
+organization. Check that this repo can use them:
 
 ```bash
-gh secret set ANTHROPIC_API_KEY      # Claude Console → Settings → API keys
-gh secret set PRODUCTIVE_API_TOKEN   # Productive → Settings → API integrations (optional)
+gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'
 ```
 
-Skip any secret the GitHub organization already has. Without the Productive
-token, the bot reviews against the PR description instead of the task.
+A repo secret with the same name works too (`gh secret list`). If one is
+missing, ask a GitHub org owner to give this repo access (organization →
+Settings → Secrets and variables → Actions). Without the Productive token, the
+bot reviews against the PR description.
 
-To test with a personal Claude Pro or Max plan instead of an API key, run
-`claude setup-token` and save the token with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`.
+To test with a personal Claude plan, run `claude setup-token` and save the token
+with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`.
 
 ## 4. Create the label and test
 
