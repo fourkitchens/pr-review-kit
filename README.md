@@ -12,13 +12,6 @@ acceptance criteria and posts the findings on the PR.
 | Runs on | GitHub Actions ([claude-code-action](https://github.com/anthropics/claude-code-action)) |
 | Ticket source | Productive (optional) |
 | Review rules | `docs/agents/pr-review/` in each project |
-| Cost | ~$0.30–2.50 per review with an API key |
-
-## Dependencies and Requirements
-
-* [Composer](https://getcomposer.org/)
-* [GitHub CLI](https://cli.github.com/)
-* [Claude Code](https://code.claude.com/docs)
 
 ## Repository Layout
 
@@ -44,10 +37,6 @@ acceptance criteria and posts the findings on the PR.
 Projects call the review with `@v1`, which points at the latest `v1.x.y`
 release, so fixes arrive on their own. To take updates only when you choose,
 pin a release (`@v1.0.0`) in the project's `.github/workflows/claude-review.yml`.
-
-## Contributing
-
-Open an issue or a pull request in this repo.
 
 ## License
 
