@@ -29,12 +29,14 @@ acceptance criteria and posts the findings on the PR.
 | `templates/pr-review/` | Review instructions and checklists. Go in the project's `docs/agents/pr-review/`. |
 | `scripts/preview-check/` | Preview site check, run by the review when a project turns it on. |
 | `composer.json` | Composer package. Installing it adds the templates to the project. |
-| `docs/` | Setup, usage and release guides. |
+| `scripts/metrics/` | Report on review cost, time and findings, and which comments help. |
+| `docs/` | Setup, usage, metrics and release guides. |
 
 ## Documentation
 
 * [Setup](docs/SETUP.md)
 * [Usage](docs/USAGE.md)
+* [Metrics](docs/METRICS.md)
 * [Release](docs/RELEASE.md)
 
 ## Versions

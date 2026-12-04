@@ -27,6 +27,11 @@
 
 The bot supports the reviewer; a person still reviews and approves the PR.
 
+## Rating the comments
+
+React on each inline comment from the bot: 👍 when it helped, 👎 when it was
+wrong. They show which rules need work ([Metrics](METRICS.md)).
+
 ## Linking the Productive task
 
 The bot looks first for a task link in the PR description
