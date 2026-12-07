@@ -34,8 +34,9 @@ wrong. They show which rules need work ([Metrics](METRICS.md)).
 
 ## Linking the Productive task
 
-The bot looks first for a task link in the PR description
-(`https://app.productive.io/59815-four-kitchens/projects/<project id>/tasks/task/<task id>`).
+The bot looks first for a task link in the PR description, long
+(`https://app.productive.io/59815-four-kitchens/projects/<project id>/tasks/task/<task id>`)
+or short (`https://app.productive.io/59815-four-kitchens/tasks/<task id>`).
 Without one, it reads the branch name. Start any part of it with:
 
 * the task ID, the long number at the end of the task's URL:

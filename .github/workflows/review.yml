@@ -172,7 +172,7 @@ jobs:
 
           # Candidates, best guess first: "id:<task id>" or "code:<task code>".
           CANDIDATES=()
-          LINK_ID=$(printf '%s' "$PR_BODY" | grep -oE 'app\.productive\.io/[^ )>]*/task/[0-9]+' \
+          LINK_ID=$(printf '%s' "$PR_BODY" | grep -oE 'app\.productive\.io/[^ )>]*/tasks?/[0-9]+' \
             | head -1 | grep -oE '[0-9]+$' || true)
           if [ -n "$LINK_ID" ]; then CANDIDATES+=("id:$LINK_ID"); fi
           IFS=/ read -ra SEGMENTS <<< "$PR_BRANCH"
