@@ -24,10 +24,11 @@ acceptance criteria and posts the findings on the PR.
 | `scripts/preview-check/` | Preview site check, run by the review when a project turns it on. |
 | `composer.json` | Composer package. Installing it adds the templates to the project. |
 | `scripts/metrics/` | Report on review cost, time and findings, and which comments help. |
-| `docs/` | Setup, usage, metrics and release guides. |
+| `docs/` | How it works, setup, usage, metrics and release guides. |
 
 ## Documentation
 
+* [How it works](docs/HOW-IT-WORKS.md)
 * [Setup](docs/SETUP.md)
 * [Usage](docs/USAGE.md)
 * [Metrics](docs/METRICS.md)
