@@ -41,8 +41,17 @@ generic or wrong.
 
 ## 3. Check the secrets
 
-`ANTHROPIC_API_KEY` and `PRODUCTIVE_API_TOKEN` are set once on the GitHub
-organization. Check that this repo can use them:
+The bot needs one Claude secret. Pick one:
+
+* `ANTHROPIC_API_KEY`: an API key from Claude Console. Usage is billed to
+  that Console account.
+* `CLAUDE_CODE_OAUTH_TOKEN`: a token from a Claude Pro or Max plan. Run
+  `claude setup-token` with the plan's account and save the token. Reviews
+  use that plan's usage limits. Use a shared team account, not a personal
+  one, so the bot keeps working if someone leaves.
+
+Set only one of them. The Claude secret and `PRODUCTIVE_API_TOKEN` are set once
+on the GitHub organization. Check that this repo can use them:
 
 ```bash
 gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'
@@ -52,9 +61,6 @@ A repo secret with the same name works too (`gh secret list`). If one is
 missing, ask a GitHub org owner to give this repo access (organization →
 Settings → Secrets and variables → Actions). Without the Productive token, the
 bot reviews against the PR description.
-
-To test with a personal Claude plan, run `claude setup-token` and save the token
-with `gh secret set CLAUDE_CODE_OAUTH_TOKEN`.
 
 ## 4. Create the label and test
 
