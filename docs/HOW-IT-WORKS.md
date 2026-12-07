@@ -69,12 +69,12 @@ Set them once as GitHub organization secrets, shared with each project repo. Nev
 | Secret | Comes from | Needed? | Used for |
 | --- | --- | --- | --- |
 | `ANTHROPIC_API_KEY` | Anthropic console | Yes (or the next one) | Runs Claude |
-| `CLAUDE_CODE_OAUTH_TOKEN` | A personal Claude plan | Instead of the API key | Runs Claude |
+| `CLAUDE_CODE_OAUTH_TOKEN` | A Claude Pro or Max plan of a shared team account (`claude setup-token`) | Instead of the API key | Runs Claude |
 | `PRODUCTIVE_API_TOKEN` | Productive settings | No | Reads the task |
 | `TERMINUS_TOKEN` | Pantheon dashboard | No | Logs in to the multidev |
 | `PANTHEON_SSH_KEY` | A key added to Pantheon | No | Runs drush on the multidev |
 
-Today the org shares only `PRODUCTIVE_API_TOKEN` with the kit repo. Check a project with `gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'`.
+Set only one of the two Claude secrets. A repo secret with the same name as an org secret works too, and the repo one wins. Check which org secrets a project gets with `gh api 'repos/{owner}/{repo}/actions/organization-secrets' --jq '.secrets[].name'`.
 
 ## Processes
 
