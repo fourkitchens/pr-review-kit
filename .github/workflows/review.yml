@@ -431,7 +431,8 @@ jobs:
             echo "state=skipped" >> "$GITHUB_OUTPUT"
             exit 0
           fi
-          origin() { jq -rn --arg u "$1" '$u | capture("^(?<o>https?://[^/]+)").o // empty'; }
+          # Only plain origins, so the server config can go inline in claude_args.
+          origin() { jq -rn --arg u "$1" '$u | capture("^(?<o>https?://[A-Za-z0-9.-]+(:[0-9]+)?)(/|$)").o // empty'; }
           ORIGIN=$(origin "$(jq -r .previewUrl "$DIR/config.json")")
           ALLOWED="$ORIGIN"
           IFS=';' read -ra EXTRA <<< "$ASSET_ORIGINS"
@@ -447,10 +448,20 @@ jobs:
           if [ "$LOGGED_IN" = true ]; then
             ARGS+=(--storage-state "$DIR/login-state.json")
           fi
-          printf '%s\n' /tmp/claude-browser/node_modules/@playwright/mcp/cli.js "${ARGS[@]}" \
-            | jq -R . | jq -s '{mcpServers: {playwright: {command: "node", args: .}}}' > "$DIR/mcp.json"
-          echo "state=ready" >> "$GITHUB_OUTPUT"
-          echo "origin=$ORIGIN" >> "$GITHUB_OUTPUT"
+          # Inline JSON, not a file: claude-code-action merges inline configs with
+          # its own GitHub server, but drops a file path when it has its own.
+          MCP=$(printf '%s\n' /tmp/claude-browser/node_modules/@playwright/mcp/cli.js "${ARGS[@]}" \
+            | jq -R . | jq -sc '{mcpServers: {playwright: {command: "node", args: .}}}')
+          if [[ "$MCP" == *"'"* ]]; then
+            echo "::warning title=Testing steps::The browser config has a quote; the review skips the testing steps."
+            echo "state=skipped" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          {
+            echo "mcp=$MCP"
+            echo "state=ready"
+            echo "origin=$ORIGIN"
+          } >> "$GITHUB_OUTPUT"
           echo "**Testing steps:** browser ready on $ORIGIN." >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run Claude Code review
@@ -551,7 +562,7 @@ jobs:
             **Before merge** saying so.
           # To pin a model, add e.g. --model claude-sonnet-5-5 at the start.
           claude_args: |
-            ${{ steps.browser.outputs.state == 'ready' && '--mcp-config /tmp/claude-preview-check/mcp.json' || '' }}
+            ${{ steps.browser.outputs.state == 'ready' && format('--mcp-config ''{0}''', steps.browser.outputs.mcp) || '' }}
             --disallowed-tools "Read(//tmp/claude-preview-check/**)"
             --allowed-tools "Read,Glob,Grep,mcp__github_inline_comment__create_inline_comment,Bash(gh pr diff:*),Bash(gh pr view:*),Bash(node /tmp/claude-preview-check/preview-check.mjs:*),mcp__playwright__browser_navigate,mcp__playwright__browser_navigate_back,mcp__playwright__browser_snapshot,mcp__playwright__browser_click,mcp__playwright__browser_type,mcp__playwright__browser_fill_form,mcp__playwright__browser_select_option,mcp__playwright__browser_check,mcp__playwright__browser_uncheck,mcp__playwright__browser_press_key,mcp__playwright__browser_hover,mcp__playwright__browser_wait_for,mcp__playwright__browser_handle_dialog,mcp__playwright__browser_tabs,mcp__playwright__browser_console_messages,mcp__playwright__browser_network_requests"
             --json-schema '{"type":"object","properties":{"summary":{"type":"string"},"blockers":{"type":"integer","minimum":0},"should_fix":{"type":"integer","minimum":0}},"required":["summary","blockers","should_fix"]}'
