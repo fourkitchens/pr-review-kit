@@ -94,17 +94,13 @@ jobs:
     # grants. A project that doesn't grant "statuses: write" still gets the
     # review, only without the status.
     steps:
-      # Clears the last result while this review runs, so a stale label or
-      # status doesn't show. Both are set again when the review is posted.
+      # Sets the status to "Review in progress". The label stays until the
+      # review is posted, so a re-run with the same result doesn't touch it.
       - name: Mark review in progress
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          PR_NUMBER: ${{ github.event.pull_request.number }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          for label in "claude: blocking" "claude: clean"; do
-            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --remove-label "$label" > /dev/null 2>&1 || true
-          done
           gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state=pending \
             -f context="Claude review" -f description="Review in progress" > /dev/null 2>&1 || true
 
@@ -647,9 +643,9 @@ jobs:
           done
 
           if [ "$BLOCKERS" -gt 0 ]; then
-            STATE=failure; ADD="claude: blocking"
+            STATE=failure; ADD="claude: blocking"; DROP="claude: clean"
           else
-            STATE=success; ADD="claude: clean"
+            STATE=success; ADD="claude: clean"; DROP="claude: blocking"
           fi
           if ! gh api -X POST "repos/$GITHUB_REPOSITORY/statuses/$HEAD_SHA" -f state="$STATE" \
               -f context="Claude review" -f description="$COUNTS" -f target_url="$URL" > /dev/null; then
@@ -657,7 +653,14 @@ jobs:
           fi
           gh label create "claude: blocking" --color d73a4a --description "Claude review found blockers" --force > /dev/null
           gh label create "claude: clean" --color 0e8a16 --description "Claude review found no blockers" --force > /dev/null
-          gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --add-label "$ADD" > /dev/null
+          # Changes labels only when the result changed, to keep the PR timeline short.
+          LABELS=$(gh pr view "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" --json labels --jq '.labels[].name')
+          EDIT=()
+          grep -qxF "$ADD" <<< "$LABELS" || EDIT+=(--add-label "$ADD")
+          grep -qxF "$DROP" <<< "$LABELS" && EDIT+=(--remove-label "$DROP")
+          if [ ${#EDIT[@]} -gt 0 ]; then
+            gh pr edit "$PR_NUMBER" --repo "$GITHUB_REPOSITORY" "${EDIT[@]}" > /dev/null
+          fi
           echo "**Result:** $COUNTS. [Summary comment]($URL)" >> "$GITHUB_STEP_SUMMARY"
 
       # Replaces the "Review in progress" status when the review fails. A cancelled

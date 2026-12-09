@@ -22,8 +22,8 @@
   the summary lists what's new on each page the bot opened, and links the
   screenshots and full report.
 * **Label:** `claude: blocking` or `claude: clean`, from the latest review.
-  While a review runs, the label is removed and the status says "Review in
-  progress".
+  While a review runs, the label stays and the status says "Review in
+  progress". The label changes only when the result changes.
 
 The bot supports the reviewer; a person still reviews and approves the PR.
 
